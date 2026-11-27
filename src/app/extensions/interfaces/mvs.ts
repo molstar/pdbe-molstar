@@ -1,7 +1,7 @@
 import { MVSData } from 'molstar/lib/extensions/mvs/mvs-data';
 import type MVSBuilder from 'molstar/lib/extensions/mvs/tree/mvs/mvs-builder';
 import type { MVSNodeParams } from 'molstar/lib/extensions/mvs/tree/mvs/mvs-tree';
-import { MolQLExpressionT, type ColorT, type ComponentExpressionT, type Vector3 } from 'molstar/lib/extensions/mvs/tree/mvs/param-types';
+import type { ColorT, ComponentExpressionT, MolQLExpressionT, Vector3 } from 'molstar/lib/extensions/mvs/tree/mvs/param-types';
 
 
 function mvsBase(pdbId: string, assemblyId: string | undefined, nStructureCopies: number) {
@@ -24,18 +24,10 @@ export function mvsDummy(pdbId: string, assemblyId: string | undefined) {
     return base.root.getState();
 }
 
-const COLOR_A = '#b9d4f1' satisfies ColorT; // PDBe Blue-100
-// const COLOR_A = '#8bb8e8' satisfies ColorT; // PDBe Blue-200
-// const COLOR_A = '#77a6dc' satisfies ColorT; // PDBe Blue-300
-const COLOR_A_STRONG = '#4f81c3' satisfies ColorT; // PDBe Blue-500
-
-
-// const COLOR_B = '#fae1b6' satisfies ColorT; // PDBe Orange-100
-const COLOR_B = '#f4d092' satisfies ColorT; // PDBe Orange-200
-// const COLOR_B = '#efc06e' satisfies ColorT; // PDBe Orange-300
-// const COLOR_B_STRONG = '#f2af43' satisfies ColorT; // PDBe Orange-400
-// const COLOR_B_STRONG = '#f49e17' satisfies ColorT; // PDBe Orange-500
-const COLOR_B_STRONG = '#e58c17' satisfies ColorT; // PDBe Orange-600
+const COLOR_WEAK_A = '#b9d4f1' satisfies ColorT; // PDBe Blue-100
+const COLOR_A = '#4f81c3' satisfies ColorT; // PDBe Blue-500
+const COLOR_WEAK_B = '#f4d092' satisfies ColorT; // PDBe Orange-200
+const COLOR_B = '#e58c17' satisfies ColorT; // PDBe Orange-600
 
 
 interface TransformParams {
@@ -71,10 +63,10 @@ export function mvsInterface(params: {
 
     // Structure representations
     const reprParams: Parameters<MVSBuilder.Component['representation']>[0] = { type: 'surface' }; // TODO: fall back to gaussian surface when structures big?
-    const reprA = structA.component({ selector: params.partnerA }).representation(reprParams).color({ color: COLOR_A });
-    const reprB = structB.component({ selector: params.partnerB }).representation(reprParams).color({ color: COLOR_B });
-    if (params.interfaceSelectorA) reprA.color({ color: COLOR_A_STRONG, selector: params.interfaceSelectorA });
-    if (params.interfaceSelectorB) reprB.color({ color: COLOR_B_STRONG, selector: params.interfaceSelectorB });
+    const reprA = structA.component({ selector: params.partnerA }).representation(reprParams).color({ color: COLOR_WEAK_A });
+    const reprB = structB.component({ selector: params.partnerB }).representation(reprParams).color({ color: COLOR_WEAK_B });
+    if (params.interfaceSelectorA) reprA.color({ color: COLOR_A, selector: params.interfaceSelectorA });
+    if (params.interfaceSelectorB) reprB.color({ color: COLOR_B, selector: params.interfaceSelectorB });
 
     // Animation with hinge
     animateHingeOpening({ root: base.root, structA, structB, transforms: params.openingTransforms, animation: params.animationType, animationDurationMs: transitionDuration });

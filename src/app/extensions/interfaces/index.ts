@@ -5,27 +5,20 @@ import type { Structure } from 'molstar/lib/mol-model/structure';
 import type { PluginContext } from 'molstar/lib/mol-plugin/context';
 import { getInterfaceOpeningAxes, getInterfaceOpeningCamera, getInterfaceOpeningTransforms } from './computations';
 import { InterfaceInteractionsHighlight } from './interactions-highlight-behavior';
-import { mvsDummy, mvsInterface } from './mvs'; // TODO: to PDBconnect
+import { mvsDummy, mvsInterface } from './mvs';
 
-
-// Examples:
-// - 1hlu A-B: nice PyMOL example from https://dgoppenheimer.github.io/oppenheimer-blog/2016/12/30/profilin-actin-movie/
-// - 1hda A-B, A-C, A-D: kinda nice
-// - 2p9u D-F: ugly twisted interface
-// - 8eiu TA-DA: uglissimo (small protein inserted within ribosomal unit)
 
 export { InterfaceInteractionsHighlight } from './interactions-highlight-behavior';
 
-export async function runInterfaceOpening(plugin: PluginContext, pdbId: string, assemblyId: string | undefined, partnerA: ComponentExpressionT[], partnerB: ComponentExpressionT[]) {
-    console.log('runInterfaceOpening', pdbId, assemblyId, partnerA, partnerB);
+export async function interfaceOpeningDemo(plugin: PluginContext, pdbId: string, assemblyId: string | undefined, partnerA: ComponentExpressionT[], partnerB: ComponentExpressionT[]) {
+    console.log('interfaceOpeningDemo', pdbId, assemblyId, partnerA, partnerB);
 
     const structure = await getStructureDataViaMvs(plugin, pdbId, assemblyId);
 
     const viewportAspectRatio = plugin.canvas3d ? (plugin.canvas3d.camera.viewport.width / plugin.canvas3d.camera.viewport.height) : 1;
     const cameraAndTransforms = getInterfaceOpeningCameraAndTransforms(structure, partnerA, partnerB, { viewportAspectRatio });
 
-    // Get interface residue selectors - TEMPORARY SOLUTION
-    // TODO: get list of interface residues from an API
+    // Get interface residue selectors - TEMPORARY SOLUTION - real list of interface residues should come from API
     const INTERFACE_RADIUS = 5;
     const partnerA_labelAsymId = partnerA[0]?.label_asym_id;
     const partnerA_instanceId = partnerA[0]?.instance_id;
@@ -107,3 +100,9 @@ export function getInterfaceOpeningCameraAndTransforms(structure: Structure, par
     const openingTransforms = getInterfaceOpeningTransforms(openingAxes);
     return { camera, openingTransforms };
 }
+
+// Examples for interfaces:
+// - 1hlu A-B: nice PyMOL example from https://dgoppenheimer.github.io/oppenheimer-blog/2016/12/30/profilin-actin-movie/
+// - 1hda A-B, A-C, A-D: kinda nice
+// - 2p9u D-F: ugly twisted interface
+// - 8eiu TA-DA: uglissimo (small protein inserted within ribosomal unit)

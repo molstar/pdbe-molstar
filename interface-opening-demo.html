@@ -16,7 +16,7 @@
         }
 
         #myViewer {
-            width: 450px;
+            width: 600px;
             height: 450px;
             position: relative;
             margin-top: 100px;
@@ -41,14 +41,6 @@
     <div class="viewerSection" style="display: flex; flex-direction: row;">
         <!-- Molstar container -->
         <div id="myViewer"></div>
-        <div style="display: block;">
-            <h4>Interface animation:</h4>
-            <div>
-                <input type="radio" name="opening" id="close" onclick="closeInterface()" checked /><label for="close">Close interface</label>
-                <input type="radio" name="opening" id="open" onclick="openInterface()" /><label for="open">Open interface</label>
-            </div>
-        </div>
-
     </div>
 
     <script>
@@ -102,7 +94,7 @@
             // Call render method to display the 3D view
             await viewerInstance.render(viewerContainer, options);
 
-            await PDBeMolstarPlugin.extensions.InterfaceOpening.runInterfaceOpening(
+            await PDBeMolstarPlugin.extensions.Interfaces.interfaceOpeningDemo(
                 viewerInstance.plugin,
                 pdb_id,
                 assembly_id || undefined,
