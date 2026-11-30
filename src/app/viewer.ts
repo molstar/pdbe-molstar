@@ -52,6 +52,7 @@ import { RxEventHelper } from 'molstar/lib/mol-util/rx-event-helper';
 import { CustomEvents } from './custom-events';
 import { PDBeDomainAnnotations } from './domain-annotations/behavior';
 import * as Complexes from './extensions/complexes';
+import * as Data from './extensions/data';
 import * as Foldseek from './extensions/foldseek';
 import * as Interactions from './extensions/interactions';
 import * as Interfaces from './extensions/interfaces';
@@ -403,7 +404,8 @@ export class PDBeMolstarPlugin {
                     isBranchedView = true;
                 }
 
-                const data = await this.plugin.builders.data.download({ url: Asset.Url(url, downloadOptions), isBinary }, { state: { isGhost: true } });
+                const assetUrl = downloadOptions ? Asset.Url(url, downloadOptions) : url;
+                const data = await this.plugin.builders.data.download({ url: assetUrl, isBinary }, { state: { isGhost: true } });
                 const trajectory = await this.plugin.builders.structure.parseTrajectory(data, format);
                 const modelIndex = (this.initParams.modelId !== undefined) ? (Number(this.initParams.modelId) - 1) : 0;
 
@@ -1174,6 +1176,8 @@ export class PDBeMolstarPlugin {
     static extensions = {
         /** Complex superposition library */
         Complexes: Complexes,
+        /** Data retrieval library */
+        Data: Data,
         /** Foldseek result superposition library */
         Foldseek: Foldseek,
         /** Atom interactions visualization library */
