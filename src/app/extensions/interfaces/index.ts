@@ -3,9 +3,10 @@ import { MVSData } from 'molstar/lib/extensions/mvs/mvs-data';
 import type { ComponentExpressionT, MolQLExpressionT } from 'molstar/lib/extensions/mvs/tree/mvs/param-types';
 import type { Structure } from 'molstar/lib/mol-model/structure';
 import type { PluginContext } from 'molstar/lib/mol-plugin/context';
+import { getStructureData } from '../data';
 import { getInterfaceOpeningAxes, getInterfaceOpeningCamera, getInterfaceOpeningTransforms } from './computations';
 import { InterfaceInteractionsHighlight } from './interactions-highlight-behavior';
-import { mvsDummy, mvsInterface } from './mvs';
+import { mvsInterface } from './mvs';
 
 
 export { InterfaceInteractionsHighlight } from './interactions-highlight-behavior';
@@ -13,7 +14,7 @@ export { InterfaceInteractionsHighlight } from './interactions-highlight-behavio
 export async function interfaceOpeningDemo(plugin: PluginContext, pdbId: string, assemblyId: string | undefined, partnerA: ComponentExpressionT[], partnerB: ComponentExpressionT[]) {
     console.log('interfaceOpeningDemo', pdbId, assemblyId, partnerA, partnerB);
 
-    const structure = await getStructureDataViaMvs(plugin, pdbId, assemblyId);
+    const structure = await getStructureData(plugin, { url: `https://www.ebi.ac.uk/pdbe/entry-files/download/${pdbId}.bcif`, format: 'bcif', assemblyId });
 
     const viewportAspectRatio = plugin.canvas3d ? (plugin.canvas3d.camera.viewport.width / plugin.canvas3d.camera.viewport.height) : 1;
     const cameraAndTransforms = getInterfaceOpeningCameraAndTransforms(structure, partnerA, partnerB, { viewportAspectRatio });
@@ -80,18 +81,6 @@ function molqlChainSurrounding(targetLabelAsymId: string, targetInstanceId: stri
     //     'as-whole-residues': true,
     // });
     return { molql: expression };
-}
-
-async function getStructureDataViaMvs(plugin: PluginContext, pdbId: string, assemblyId: string | undefined): Promise<Structure> {
-    const mvs = mvsDummy(pdbId, assemblyId);
-    await loadMVS(plugin, mvs);
-
-    const structures = plugin.managers.structure.hierarchy.current.structures;
-    if (structures.length !== 1) throw new Error('Failed to retrieve structure plugin state object');
-
-    const structureData = structures[0].cell.obj?.data;
-    if (!structureData) throw new Error('Failed to retrieve structure data');
-    return structureData;
 }
 
 export function getInterfaceOpeningCameraAndTransforms(structure: Structure, partnerA: ComponentExpressionT[], partnerB: ComponentExpressionT[], options: { viewportAspectRatio?: number }) {

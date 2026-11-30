@@ -19,11 +19,6 @@ function mvsBase(pdbId: string, assemblyId: string | undefined, nStructureCopies
     return { root, structs };
 }
 
-export function mvsDummy(pdbId: string, assemblyId: string | undefined) {
-    const base = mvsBase(pdbId, assemblyId, 1);
-    return base.root.getState();
-}
-
 const COLOR_WEAK_A = '#b9d4f1' satisfies ColorT; // PDBe Blue-100
 const COLOR_A = '#4f81c3' satisfies ColorT; // PDBe Blue-500
 const COLOR_WEAK_B = '#f4d092' satisfies ColorT; // PDBe Orange-200
