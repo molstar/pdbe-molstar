@@ -1,0 +1,145 @@
+import { MVSData } from 'molstar/lib/extensions/mvs/mvs-data';
+import type MVSBuilder from 'molstar/lib/extensions/mvs/tree/mvs/mvs-builder';
+import type { MVSNodeParams } from 'molstar/lib/extensions/mvs/tree/mvs/mvs-tree';
+import type { ColorT, ComponentExpressionT, MolQLExpressionT, Vector3 } from 'molstar/lib/extensions/mvs/tree/mvs/param-types';
+
+
+function mvsBase(pdbId: string, assemblyId: string | undefined, nStructureCopies: number) {
+    const root = MVSData.createBuilder();
+    const model = root
+        .download({ url: `https://www.ebi.ac.uk/pdbe/entry-files/download/${pdbId}.bcif` })
+        .parse({ format: 'bcif' });
+    const structs: MVSBuilder.Structure[] = [];
+    for (let i = 0; i < nStructureCopies; i++) {
+        const struct = assemblyId ?
+            model.assemblyStructure({ assembly_id: assemblyId, ref: `struct-${i}` })
+            : model.modelStructure({ ref: `struct-${i}` });
+        structs.push(struct);
+    }
+    return { root, structs };
+}
+
+const COLOR_WEAK_A = '#b9d4f1' satisfies ColorT; // PDBe Blue-100
+const COLOR_A = '#4f81c3' satisfies ColorT; // PDBe Blue-500
+const COLOR_WEAK_B = '#f4d092' satisfies ColorT; // PDBe Orange-200
+const COLOR_B = '#e58c17' satisfies ColorT; // PDBe Orange-600
+
+
+interface TransformParams {
+    rotation_center: Vector3,
+    rotation: number[],
+    translation: Vector3,
+}
+export interface InterfaceAnimationTransforms {
+    a: TransformParams,
+    b: TransformParams,
+}
+
+const zero: Vector3 = [0, 0, 0];
+const eye = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+
+/** 'open', 'closed' refer to static states without animation; 'opening', 'closing' refer to animated states */
+type AnimationType = 'opening' | 'open' | 'closing' | 'closed';
+
+export function mvsInterface(params: {
+    pdbId: string, assemblyId: string | undefined, partnerA: ComponentExpressionT[], partnerB: ComponentExpressionT[],
+    camera: MVSNodeParams<'camera'>,
+    openingTransforms: InterfaceAnimationTransforms,
+    interfaceSelectorA?: ComponentExpressionT[] | MolQLExpressionT, interfaceSelectorB?: ComponentExpressionT[] | MolQLExpressionT,
+    animationType: AnimationType,
+    transitionDuration?: number,
+}) {
+    const transitionDuration = params.transitionDuration ?? 2500;
+
+    const base = mvsBase(params.pdbId, params.assemblyId, 2);
+    const [structA, structB] = base.structs;
+
+    base.root.camera(params.camera);
+
+    // Structure representations
+    const reprParams: Parameters<MVSBuilder.Component['representation']>[0] = { type: 'surface' }; // TODO: fall back to gaussian surface when structures big?
+    const reprA = structA.component({ selector: params.partnerA }).representation(reprParams).color({ color: COLOR_WEAK_A });
+    const reprB = structB.component({ selector: params.partnerB }).representation(reprParams).color({ color: COLOR_WEAK_B });
+    if (params.interfaceSelectorA) reprA.color({ color: COLOR_A, selector: params.interfaceSelectorA });
+    if (params.interfaceSelectorB) reprB.color({ color: COLOR_B, selector: params.interfaceSelectorB });
+
+    // Animation with hinge
+    animateHingeOpening({ root: base.root, structA, structB, transforms: params.openingTransforms, animation: params.animationType, animationDurationMs: transitionDuration });
+
+    const snapshotKey = params.animationType;
+    const description = (params.animationType === 'opening' || params.animationType === 'open') ?
+        `### Interface view\n[Close](#closing) &mdash; **Open**`
+        : `### Interface view\n**Close** &mdash; [Open](#opening)`;
+
+    return base.root.getSnapshot({
+        key: snapshotKey,
+        description,
+        description_format: 'markdown',
+        linger_duration_ms: 1000,
+        transition_duration_ms: transitionDuration,
+    });
+}
+
+
+function animateHingeOpening(params: { root: MVSBuilder.Root, structA: MVSBuilder.Structure, structB: MVSBuilder.Structure, transforms: InterfaceAnimationTransforms, animation: AnimationType, animationDurationMs: number }) {
+    const startsOpen = params.animation === 'open' || params.animation === 'closing';
+    const endsOpen = params.animation === 'open' || params.animation === 'opening';
+    const isAnimated = params.animation === 'opening' || params.animation === 'closing';
+    const { a, b } = params.transforms;
+
+    // Apply structure transforms (even in static state, to ensure correct state tree reconciliation)
+    params.structA.transform({
+        ref: 'rotateA-hinge',
+        rotation_center: a.rotation_center,
+        rotation: startsOpen ? a.rotation : eye,
+        translation: startsOpen ? a.translation : zero,
+    });
+    params.structB.transform({
+        ref: 'rotateB-hinge',
+        rotation_center: b.rotation_center,
+        rotation: startsOpen ? b.rotation : eye,
+        translation: startsOpen ? b.translation : zero,
+    });
+
+    if (!isAnimated) return;
+
+    const animation = params.root.animation();
+    const common = {
+        start_ms: 0,
+        duration_ms: params.animationDurationMs,
+        easing: 'sin-in-out',
+    } satisfies Partial<Parameters<MVSBuilder.Animation['interpolate']>[0]>;
+
+    animation.interpolate({
+        ...common,
+        target_ref: 'rotateA-hinge',
+        property: 'rotation',
+        kind: 'rotation_matrix',
+        start: startsOpen ? a.rotation : eye,
+        end: endsOpen ? a.rotation : eye,
+    });
+    animation.interpolate({
+        ...common,
+        target_ref: 'rotateB-hinge',
+        property: 'rotation',
+        kind: 'rotation_matrix',
+        start: startsOpen ? b.rotation : eye,
+        end: endsOpen ? b.rotation : eye,
+    });
+    animation.interpolate({
+        ...common,
+        target_ref: 'rotateA-hinge',
+        property: 'translation',
+        kind: 'vec3',
+        start: startsOpen ? a.translation : zero,
+        end: endsOpen ? a.translation : zero,
+    });
+    animation.interpolate({
+        ...common,
+        target_ref: 'rotateB-hinge',
+        property: 'translation',
+        kind: 'vec3',
+        start: startsOpen ? b.translation : zero,
+        end: endsOpen ? b.translation : zero,
+    });
+}

@@ -8,6 +8,7 @@ import { loadMVS } from 'molstar/lib/extensions/mvs/load';
 import { MVSData } from 'molstar/lib/extensions/mvs/mvs-data';
 import { PDBeStructureQualityReport } from 'molstar/lib/extensions/pdbe';
 import { Canvas3DProps, DefaultCanvas3DParams } from 'molstar/lib/mol-canvas3d/canvas3d';
+import { TrackballControlsProps } from 'molstar/lib/mol-canvas3d/controls/trackball';
 import { Mat3, Vec3 } from 'molstar/lib/mol-math/linear-algebra';
 import { EmptyLoci, Loci } from 'molstar/lib/mol-model/loci';
 import { StructureElement } from 'molstar/lib/mol-model/structure';
@@ -37,6 +38,7 @@ import { InitVolumeStreaming } from 'molstar/lib/mol-plugin/behavior/dynamic/vol
 import { PluginCommands } from 'molstar/lib/mol-plugin/commands';
 import { PluginConfig } from 'molstar/lib/mol-plugin/config';
 import { PluginContext } from 'molstar/lib/mol-plugin/context';
+import { LeftPanelTabName } from 'molstar/lib/mol-plugin/layout';
 import { PluginSpec } from 'molstar/lib/mol-plugin/spec';
 import { Representation } from 'molstar/lib/mol-repr/representation';
 import { StateObjectSelector, StateSelection, StateTransform } from 'molstar/lib/mol-state';
@@ -50,8 +52,10 @@ import { RxEventHelper } from 'molstar/lib/mol-util/rx-event-helper';
 import { CustomEvents } from './custom-events';
 import { PDBeDomainAnnotations } from './domain-annotations/behavior';
 import * as Complexes from './extensions/complexes';
+import * as Data from './extensions/data';
 import * as Foldseek from './extensions/foldseek';
 import * as Interactions from './extensions/interactions';
+import * as Interfaces from './extensions/interfaces';
 import { StateGallery, StateGalleryExtensionFunctions } from './extensions/state-gallery/behavior';
 import { StateGalleryManager } from './extensions/state-gallery/manager';
 import { StateGalleryControls } from './extensions/state-gallery/ui';
@@ -71,8 +75,6 @@ import { PDBeViewport_NoFullscreen } from './ui/pdbe-viewport';
 import { PDBeViewportControls } from './ui/pdbe-viewport-controls';
 import { UIComponents } from './ui/split-ui/components';
 import { LayoutSpec, createPluginSplitUI, resolveHTMLElement } from './ui/split-ui/split-ui';
-import { TrackballControlsProps } from 'molstar/lib/mol-canvas3d/controls/trackball';
-import { LeftPanelTabName } from 'molstar/lib/mol-plugin/layout';
 
 
 export class PDBeMolstarPlugin {
@@ -402,7 +404,8 @@ export class PDBeMolstarPlugin {
                     isBranchedView = true;
                 }
 
-                const data = await this.plugin.builders.data.download({ url: Asset.Url(url, downloadOptions), isBinary }, { state: { isGhost: true } });
+                const assetUrl = downloadOptions ? Asset.Url(url, downloadOptions) : url;
+                const data = await this.plugin.builders.data.download({ url: assetUrl, isBinary }, { state: { isGhost: true } });
                 const trajectory = await this.plugin.builders.structure.parseTrajectory(data, format);
                 const modelIndex = (this.initParams.modelId !== undefined) ? (Number(this.initParams.modelId) - 1) : 0;
 
@@ -1171,10 +1174,19 @@ export class PDBeMolstarPlugin {
 
     /** Helper functions related to specific views or use cases */
     static extensions = {
+        /** Complex superposition library */
         Complexes: Complexes,
+        /** Data retrieval library */
+        Data: Data,
+        /** Foldseek result superposition library */
         Foldseek: Foldseek,
+        /** Atom interactions visualization library */
         Interactions: Interactions,
+        /** Complex interface library (interface opening animation, Interface Interactions Highlight behavior) */
+        Interfaces: Interfaces,
+        /** MolViewSpec library */
         MVS: { MVSData, loadMVS },
+        /** 3D State Gallery library (Browse pre-computed 3D states for a PDB entry) */
         StateGallery: StateGalleryExtensionFunctions,
     };
 
