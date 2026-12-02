@@ -2,10 +2,13 @@
 All notable changes to this project will be documented in this file, following the suggestions of [Keep a CHANGELOG](http://keepachangelog.com/). This project adheres to [Semantic Versioning](http://semver.org/) for its most widely used - and defacto - public interfaces.
 
 ## [Unreleased]
+
+## [v3.13.0] - 2026-12-02
 - Mol* core dependency updated to 5.13.1
-- Updated TypeScript build config
-- Fix toggleSpin (broken since v3.11.0)
+- Interface opening extension (`PDBeMolstarPlugin.extensions.Interfaces`)
 - Allow retrieving structure data (`PDBeMolstarPlugin.extensions.Data`)
+- Fix toggleSpin (broken since v3.11.0)
+- Updated TypeScript build config
 
 ## [v3.12.0] - 2026-04-24
 - Mol* core dependency updated to 5.8.0
