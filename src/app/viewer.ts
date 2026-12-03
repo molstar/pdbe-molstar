@@ -736,15 +736,34 @@ export class PDBeMolstarPlugin {
         /** Trigger highlight on the part of the structure defined by `data`
          * (this will look the same as when the user hovers over a part of the structure).
          * If `focus`, also zoom on the highlighted part.
-         * If `structureId` or `structureNumber` is provided, use the specified structure (numbered from 1!; use negative index to count backwards); otherwise use the last added structure. */
-        highlight: async (params: { data: QueryParam[], color?: AnyColor, focus?: boolean, structureId?: string, structureNumber?: number }) => {
+         * If `structureId` or `structureNumber` is provided, use the specified structure; otherwise use the last added structure. */
+        highlight: async (params: {
+            /** Selector of the substructure to be highlighted */
+            data: QueryParam[],
+            /** Highlight color (default: magenta) */
+            color?: AnyColor,
+            /** If `true`, also zoom on the highlighted part */
+            focus?: boolean,
+            /** Structure identifier (optionally assigned when structure loaded via `.load()`, 'main' for the initially loaded structure) */
+            structureId?: string,
+            /** Structure number (numbered from 1!), use negative index to count backwards */
+            structureNumber?: number,
+            /** Add highlight to the current highlight, instead of replacing it */
+            keepCurrent?: boolean,
+        }) => {
             const loci = this.getLociForParams(params.data, params.structureId ?? params.structureNumber);
             if (Loci.isEmpty(loci)) return;
             if (params.color) {
                 await this.visual.setColor({ highlight: params.color });
             }
-            this.plugin.managers.interactivity.lociHighlights.highlightOnly({ loci });
-            if (params.focus) this.plugin.managers.camera.focusLoci(loci);
+            if (params.keepCurrent) {
+                this.plugin.managers.interactivity.lociHighlights.highlight({ loci });
+            } else {
+                this.plugin.managers.interactivity.lociHighlights.highlightOnly({ loci });
+            }
+            if (params.focus) {
+                this.plugin.managers.camera.focusLoci(loci);
+            }
         },
 
         /** Remove any current highlight and reset the highlight color to its default value. */
