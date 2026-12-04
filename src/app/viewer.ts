@@ -48,7 +48,7 @@ import { Transparency } from 'molstar/lib/mol-theme/transparency';
 import { Asset } from 'molstar/lib/mol-util/assets';
 import { Color } from 'molstar/lib/mol-util/color/color';
 import { ColorNames } from 'molstar/lib/mol-util/color/names';
-import { RxEventHelper } from 'molstar/lib/mol-util/rx-event-helper';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { CustomEvents } from './custom-events';
 import { PDBeDomainAnnotations } from './domain-annotations/behavior';
 import * as Complexes from './extensions/complexes';
@@ -60,6 +60,7 @@ import { StateGallery, StateGalleryExtensionFunctions } from './extensions/state
 import { StateGalleryManager } from './extensions/state-gallery/manager';
 import { StateGalleryControls } from './extensions/state-gallery/ui';
 import { AlphafoldView, LigandView, LoadParams, ModelServerRequest, PDBeVolumes, QueryHelper, QueryParam, StructureComponentTags, Tags, addDefaults, applyOverpaint, applyTransparency, getComponentTypeFromTags, getRotationMat4, getStructureUrl, normalizeColor, pluginLayoutStateFromInitParams, runWithProgressMessage } from './helpers';
+import { EventDetail } from './loci-details';
 import { PluginCustomState } from './plugin-custom-state';
 import { SequenceColor } from './sequence-color/behavior';
 import { SequenceColorAnnotationsProperty } from './sequence-color/sequence-color-annotations-prop';
@@ -78,12 +79,13 @@ import { LayoutSpec, createPluginSplitUI, resolveHTMLElement } from './ui/split-
 
 
 export class PDBeMolstarPlugin {
-
-    /** Helper for creating events (e.g. RxJS Subjects) */
-    private _ev = RxEventHelper.create();
-
     readonly events = {
-        loadComplete: this._ev<boolean>(),
+        /** Fires when a structure is loaded */
+        loadComplete: new Subject<boolean>(),
+        /** Fires when a substructure is clicked. Fires with `undefined` when clicking out of structure. (initial value: undefined) */
+        click: new BehaviorSubject<EventDetail | undefined>(undefined),
+        /** Fires when a substructure is hovered. Fires with `undefined` when mouse gets out of structure. (initial value: undefined) */
+        hover: new BehaviorSubject<EventDetail | undefined>(undefined),
     };
 
     private _plugin?: PluginContext;
@@ -227,9 +229,9 @@ export class PDBeMolstarPlugin {
             // This needs to run after the plugin is created but before the UI is rendered
             PluginCustomState(plugin).initParams = { ...this.initParams };
             PluginCustomState(plugin).events = {
-                segmentUpdate: this._ev<boolean>(),
-                superpositionInit: this._ev<boolean>(),
-                isBusy: this._ev<boolean>(),
+                segmentUpdate: new Subject<boolean>(),
+                superpositionInit: new Subject<boolean>(),
+                isBusy: new Subject<boolean>(),
             };
             if (this.initParams.galleryView && this.initParams.moleculeId) {
                 try {
@@ -306,7 +308,7 @@ export class PDBeMolstarPlugin {
             }
 
             // Emit events for other PDB Components
-            CustomEvents.add(this.plugin, this.targetElement);
+            CustomEvents.add(this.plugin, this.events, this.targetElement);
         }
     }
 

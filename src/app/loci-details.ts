@@ -29,6 +29,8 @@ type LabelGranularity = 'element' | 'conformation' | 'residue' | 'chain' | 'stru
 
 export function lociDetails(loci: Loci): EventDetail | undefined {
     switch (loci.kind) {
+        case 'empty-loci':
+            return undefined;
         case 'structure-loci':
             return { models: loci.structure.models.map(m => m.entry).filter(l => !!l) };
         case 'element-loci':
