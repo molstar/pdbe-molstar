@@ -10,6 +10,10 @@ export interface EventDetail {
     label_asym_id?: string,
     asym_id?: string,
     auth_asym_id?: string,
+    /** Instance ID (new, e.g. ASM-1) */
+    instance_id?: string,
+    /** Instance name (old, e.g. ASM_1). Not recommended, use `instance_id` instead. */
+    instance?: string,
     unp_accession?: string,
     unp_seq_id?: number,
     seq_id?: number,
@@ -64,7 +68,8 @@ function getElementDetails(location: StructureElement.Location, granularity: Lab
     basicDetails['entry_id'] = entry; // entry
     if (granularity !== 'structure') {
         basicDetails['model'] = location.unit.model.modelNum; // model
-        basicDetails['instance'] = location.unit.conformation.operator.name; // instance
+        basicDetails['instance'] = location.unit.conformation.operator.name; // instance name (old, e.g. ASM_1)
+        basicDetails['instance_id'] = location.unit.conformation.operator.instanceId; // instance ID (new, e.g. ASM-1)
     }
 
     let elementDetails: any;
