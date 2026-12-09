@@ -193,7 +193,7 @@
             loadingTargets.add(id);
             return PDBeMolstarPlugin.extensions.Foldseek.loadFoldseekSuperposition(viewerInstance, id, apiData[id], targetColors[id])
                 .then(result => {
-                    console.log(`${id}: RMSD ${result.rmsd} on ${result.nAligned} residues`);
+                    console.log(`${id}: RMSD ${result.rmsd} on ${result.nAlignedElements} residues`);
                     loadingTargets.delete(id);
                     if (loadingTargets.size === 0) {
                         spinner.style.display = 'none';

@@ -1,7 +1,6 @@
 /** Helper functions to allow visualizing Foldseek results and superposing them on the query structure */
 
 import { exportHierarchy } from 'molstar/lib/extensions/model-export/export';
-import { Mat4 } from 'molstar/lib/mol-math/linear-algebra';
 import { MinimizeRmsd } from 'molstar/lib/mol-math/linear-algebra/3d/minimize-rmsd';
 import { ElementIndex, ResidueIndex, Structure } from 'molstar/lib/mol-model/structure';
 import { BuiltInTrajectoryFormat } from 'molstar/lib/mol-plugin-state/formats/trajectory';
@@ -30,7 +29,7 @@ export interface FoldseekApiData {
 
 /** Load target structure as defined by `apiData`
  * and superpose it on the already loaded query structure. */
-export async function loadFoldseekSuperposition(viewer: PDBeMolstarPlugin, targetStructId: string, apiData: FoldseekApiData, targetColor: string = '#00ff00'): Promise<{ rmsd: number, nAligned: number, bTransform: Mat4 }> {
+export async function loadFoldseekSuperposition(viewer: PDBeMolstarPlugin, targetStructId: string, apiData: FoldseekApiData, targetColor: string = '#00ff00'): Promise<MinimizeRmsd.Result> {
     const Q_STRUCT_ID = PDBeMolstarPlugin.MAIN_STRUCTURE_ID;
 
     // Retrieve target entry ID and chain ID
@@ -73,20 +72,25 @@ export async function loadFoldseekSuperposition(viewer: PDBeMolstarPlugin, targe
     if (!tStructure) throw new Error('Target structure not loaded');
 
     // Decipher Foldseek alignment and produce transformation matrix
-    const [qMatchedIndicesInChain, tMatchedIndicesInChain] = getMatchedResidues(apiData.qstart - 1, apiData.qaln, apiData.tstart - 1, apiData.taln); // subtracting 1 to get 0-based indices
-    const qLabelAsymId = 'A';
-    const tLabelAsymId = auth_asym_id_to_label_asym_id(tStructure, tAuthAsymId);
-    const [qCoords, tCoords] = discardMissingLocations(
-        getCoordsForResiduesInChain(qStructure, qMatchedIndicesInChain, qLabelAsymId),
-        getCoordsForResiduesInChain(tStructure, tMatchedIndicesInChain, tLabelAsymId),
-    );
-    const superposition = MinimizeRmsd.compute({ a: qCoords, b: tCoords });
+    const superposition = computeSuperposition(apiData, { structure: qStructure, auth_asym_id: 'A' }, { structure: tStructure, auth_asym_id: tAuthAsymId });
 
     // Transform, color, focus
     await transform(viewer.plugin, viewer.getStructure(targetStructId)!.cell, superposition.bTransform);
     await viewer.visual.select({ data: [{ color: targetColor }], structureId: targetStructId }); // color target
     await viewer.visual.reset({ camera: true });
-    return { ...superposition, nAligned: qCoords.x.length };
+    return superposition;
+}
+
+/** Decipher Foldseek alignment and produce transformation matrix */
+export function computeSuperposition(apiData: FoldseekApiData, reference: { structure: Structure, auth_asym_id: string }, mobile: { structure: Structure, auth_asym_id: string }): MinimizeRmsd.Result {
+    const [qMatchedIndicesInChain, tMatchedIndicesInChain] = getMatchedResidues(apiData.qstart - 1, apiData.qaln, apiData.tstart - 1, apiData.taln); // subtracting 1 to get 0-based indices
+    const qLabelAsymId = auth_asym_id_to_label_asym_id(reference.structure, reference.auth_asym_id);
+    const tLabelAsymId = auth_asym_id_to_label_asym_id(mobile.structure, mobile.auth_asym_id);
+    const [qCoords, tCoords] = discardMissingLocations(
+        getCoordsForResiduesInChain(reference.structure, qMatchedIndicesInChain, qLabelAsymId),
+        getCoordsForResiduesInChain(mobile.structure, tMatchedIndicesInChain, tLabelAsymId),
+    );
+    return MinimizeRmsd.compute({ a: qCoords, b: tCoords });
 }
 
 function getMatchedResidues(qstart: number, qaln: string, tstart: number, taln: string) {
