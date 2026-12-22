@@ -10,8 +10,12 @@ import { MarkerAction } from 'molstar/lib/mol-util/marker-action';
 import { ParamDefinition as PD } from 'molstar/lib/mol-util/param-definition';
 import { addOrUpdatePluginBehavior, removePluginBehavior } from '../../helpers';
 
-
-/** PluginBehavior that highlights inter-chain interactions with the currently highlighted selection, i.e. highlights atoms/residues/chains (depending on current granularity) within `radius` of the currently highlighted selection but belonging to a different chain. */
+/** PluginBehavior that highlights inter-chain interactions of the currently hovered selection,
+ * i.e. highlights atoms/residues/chains (depending on current granularity) within `radius`
+ * of the currently highlighted selection but belonging to a different chain.
+ *
+ * Programmatic highlights (via `PluginContext.managers.interactivity.lociHighlights` or
+ * `PDBeMolstarPlugin.visual.highlight`) do not trigger this. */
 export namespace InterfaceInteractionsHighlight {
     export const Params = {
         /** Radius in Angstroms, used to judge whether two atoms are interacting. */
@@ -29,23 +33,44 @@ export namespace InterfaceInteractionsHighlight {
             description: 'Highlights inter-chain interactions with the currently highlighted selection, i.e. highlights atoms/residues/chains (depending on current granularity) within `radius` of the currently highlighted selection but belonging to a different chain..',
         },
         ctor: class extends PluginBehavior.Handler<Props> {
-            private readonly highlighter = createInterfaceInteractionsHighlighter(this.ctx, this.params.radius);
+            private previous: StructureElement.Loci[] = [];
+
+            private clearPrevious(retain: StructureElement.Loci[] = []) {
+                for (const loci of this.previous) {
+                    const retained = retain.find(l => l.structure === loci.structure);
+                    const toClear = retained ? StructureElement.Loci.subtract(loci, retained) : loci;
+                    this.ctx.canvas3d?.mark({ loci: toClear }, MarkerAction.RemoveHighlight);
+                }
+                this.previous = [];
+            }
 
             register() {
-                this.ctx.managers.interactivity.lociHighlights.addProvider(this.highlighter.lociMarkProvider);
+                // Listen to hover events instead of registering a lociHighlights provider so that
+                // programmatic highlights do not trigger interaction highlighting. Mark the derived
+                // loci directly on the canvas to avoid creating tooltips for interacting residues.
+                this.subscribeObservable(this.ctx.behaviors.interaction.hover, ({ current }) => {
+                    if (!StructureElement.Loci.is(current.loci)) {
+                        this.clearPrevious();
+                        return;
+                    }
+                    this.clearPrevious(getGranularizedLociInAllStructures(this.ctx, current.loci));
+
+                    this.previous = getInteractingLociInAllStructures(this.ctx, current.loci, this.params.radius);
+                    for (const loci of this.previous) {
+                        this.ctx.canvas3d?.mark({ loci }, MarkerAction.Highlight);
+                    }
+                });
             }
             update(p: Props) {
                 let updated = false;
                 if (this.params.radius !== p.radius) {
                     this.params.radius = p.radius;
-                    this.highlighter.radius = p.radius;
                     updated = true;
                 }
                 return updated;
             }
             unregister() {
-                this.highlighter.dispose();
-                this.ctx.managers.interactivity.lociHighlights.removeProvider(this.highlighter.lociMarkProvider);
+                this.clearPrevious();
             }
         },
         params: () => Params,
@@ -60,40 +85,14 @@ export namespace InterfaceInteractionsHighlight {
     }
 }
 
-
-function createInterfaceInteractionsHighlighter(plugin: PluginContext, initialRadius: number) {
-    let radius = initialRadius;
-    let previous: StructureElement.Loci[] | undefined = undefined;
-
-    const clearPrevious = () => {
-        if (!previous) return;
-        for (const loci of previous) {
-            plugin.canvas3d?.mark({ loci }, MarkerAction.Clear);
-        }
-        previous = undefined;
-    };
-
-    const lociMarkProvider: InteractivityManager.LociMarkProvider = async (loci, action) => {
-        if (action === MarkerAction.Highlight || action === MarkerAction.RemoveHighlight) {
-            clearPrevious();
-        }
-        if (action === MarkerAction.Highlight && StructureElement.Loci.is(loci.loci)) {
-            const interactingLoci = getInteractingLociInAllStructures(plugin, loci.loci, radius);
-            for (const l of interactingLoci) {
-                plugin.canvas3d?.mark({ loci: l }, MarkerAction.Highlight);
-            }
-            previous = interactingLoci;
-        }
-    };
-
-    return {
-        lociMarkProvider,
-        get radius() { return radius; },
-        set radius(value: number) { radius = value; },
-        dispose() {
-            clearPrevious();
-        },
-    };
+/** Remap `sourceLoci` to all equivalent structures and apply the current picking granularity. */
+function getGranularizedLociInAllStructures(plugin: PluginContext, sourceLoci: StructureElement.Loci): StructureElement.Loci[] {
+    const granularity = plugin.managers.interactivity.state.props.granularity;
+    return getEquivalentStructures(sourceLoci.structure.root, plugin).map(struct => {
+        const granularized = Loci.applyGranularity(StructureElement.Loci.remap(sourceLoci, struct), granularity);
+        if (!StructureElement.Loci.is(granularized)) throw new Error(`AssertionError: Loci.applyGranularity returned different kind of loci: ${granularized.kind}`);
+        return granularized;
+    });
 }
 
 /** Get loci with all residues which are within `radius` from `sourceLoci` but belong to a different chain, in all structures in `plugin` which are equivalent to the structure of `sourceLoci`. */
