@@ -79,6 +79,9 @@ import { LayoutSpec, createPluginSplitUI, resolveHTMLElement } from './ui/split-
 
 
 export class PDBeMolstarPlugin {
+    /** `PDBeMolstarPlugin` class, to facilitate access to static members */
+    readonly class = PDBeMolstarPlugin;
+
     readonly events = {
         /** Fires when a structure is loaded */
         loadComplete: new Subject<boolean>(),
