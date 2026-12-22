@@ -41,10 +41,6 @@
     <div class="viewerSection" style="display: flex; flex-direction: row;">
         <!-- Molstar container -->
         <div id="myViewer"></div>
-        <div>
-            <button onclick="highlight()">Highlight</button>
-            <button onclick="clearHighlight()">Clear</button>
-        </div>
     </div>
 
     <script>
@@ -70,18 +66,6 @@
                 }
                 window.location = newUrl;
             }
-        }
-
-        async function highlight() {
-            if (!viewerInstance) return;
-            await viewerInstance.visual.highlight({ data: [{ label_asym_id: 'A', label_seq_id: 103 }], structureNumber: 1, keepCurrent: true });
-            await viewerInstance.visual.highlight({ data: [{ label_asym_id: 'B', label_seq_id: 111 }], structureNumber: 2, keepCurrent: true });
-            // await viewerInstance.visual.highlight({ data: [{ label_asym_id: 'A', label_seq_id: 103 }], structureNumber: 1 });
-        }
-
-        async function clearHighlight() {
-            if (!viewerInstance) return;
-            await viewerInstance.visual.clearHighlight();
         }
 
         async function main() {

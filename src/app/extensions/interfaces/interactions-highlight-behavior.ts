@@ -33,15 +33,24 @@ export namespace InterfaceInteractionsHighlight {
             description: 'Highlights inter-chain interactions with the currently highlighted selection, i.e. highlights atoms/residues/chains (depending on current granularity) within `radius` of the currently highlighted selection but belonging to a different chain..',
         },
         ctor: class extends PluginBehavior.Handler<Props> {
-            private previous: StructureElement.Loci[] = [];
+            private previous: StructureElement.Loci[] | undefined = undefined;
 
-            private clearPrevious(retain: StructureElement.Loci[] = []) {
-                for (const loci of this.previous) {
-                    const retained = retain.find(l => l.structure === loci.structure);
-                    const toClear = retained ? StructureElement.Loci.subtract(loci, retained) : loci;
-                    this.ctx.canvas3d?.mark({ loci: toClear }, MarkerAction.RemoveHighlight);
+            /** Remove loci previously highlighted by this function and highlight loci `toHighlight`. */
+            private highlight(toHighlight: StructureElement.Loci[] | undefined): void {
+                // Remove any previous highlights
+                if (this.previous) {
+                    for (const loci of this.previous) {
+                        this.ctx.canvas3d?.mark({ loci }, MarkerAction.RemoveHighlight);
+                    }
+                    this.previous = undefined;
                 }
-                this.previous = [];
+                // Apply new highlights
+                if (toHighlight) {
+                    for (const loci of toHighlight) {
+                        this.ctx.canvas3d?.mark({ loci }, MarkerAction.Highlight);
+                    }
+                    this.previous = toHighlight;
+                }
             }
 
             register() {
@@ -50,15 +59,12 @@ export namespace InterfaceInteractionsHighlight {
                 // loci directly on the canvas to avoid creating tooltips for interacting residues.
                 this.subscribeObservable(this.ctx.behaviors.interaction.hover, ({ current }) => {
                     if (!StructureElement.Loci.is(current.loci)) {
-                        this.clearPrevious();
-                        return;
+                        return this.highlight(undefined);
                     }
-                    this.clearPrevious(getGranularizedLociInAllStructures(this.ctx, current.loci));
 
-                    this.previous = getInteractingLociInAllStructures(this.ctx, current.loci, this.params.radius);
-                    for (const loci of this.previous) {
-                        this.ctx.canvas3d?.mark({ loci }, MarkerAction.Highlight);
-                    }
+                    const sourceLoci = applyGranularity(current.loci, this.ctx.managers.interactivity.state.props.granularity);
+                    const toHighlight = [sourceLoci, ...getInteractingLociInAllStructures(this.ctx, sourceLoci, this.params.radius)];
+                    return this.highlight(toHighlight);
                 });
             }
             update(p: Props) {
@@ -70,7 +76,7 @@ export namespace InterfaceInteractionsHighlight {
                 return updated;
             }
             unregister() {
-                this.clearPrevious();
+                this.highlight(undefined);
             }
         },
         params: () => Params,
@@ -83,16 +89,6 @@ export namespace InterfaceInteractionsHighlight {
     export function removeBehavior(plugin: PluginContext) {
         return removePluginBehavior(plugin, Behavior);
     }
-}
-
-/** Remap `sourceLoci` to all equivalent structures and apply the current picking granularity. */
-function getGranularizedLociInAllStructures(plugin: PluginContext, sourceLoci: StructureElement.Loci): StructureElement.Loci[] {
-    const granularity = plugin.managers.interactivity.state.props.granularity;
-    return getEquivalentStructures(sourceLoci.structure.root, plugin).map(struct => {
-        const granularized = Loci.applyGranularity(StructureElement.Loci.remap(sourceLoci, struct), granularity);
-        if (!StructureElement.Loci.is(granularized)) throw new Error(`AssertionError: Loci.applyGranularity returned different kind of loci: ${granularized.kind}`);
-        return granularized;
-    });
 }
 
 /** Get loci with all residues which are within `radius` from `sourceLoci` but belong to a different chain, in all structures in `plugin` which are equivalent to the structure of `sourceLoci`. */
@@ -111,12 +107,15 @@ function getEquivalentStructures(struct: Structure, plugin: PluginContext): Stru
 }
 
 /** Get loci with all residues which are within `radius` from `loci` but belong to a different chain */
-function getInteractingLoci(loci: StructureElement.Loci, radius: number, granularity?: InteractivityManager.Props['granularity']): StructureElement.Loci {
-    let extended = StructureElement.Loci.extendToRadius(loci, radius);
-    if (granularity) {
-        const granularized = Loci.applyGranularity(extended, granularity);
-        if (!StructureElement.Loci.is(granularized)) throw new Error(`AssertionError: Loci.applyGranularity returned different kinf of loci: ${granularized.kind}`);
-        extended = granularized;
-    }
+function getInteractingLoci(loci: StructureElement.Loci, radius: number, granularity: InteractivityManager.Props['granularity'] | undefined): StructureElement.Loci {
+    const extended = applyGranularity(StructureElement.Loci.extendToRadius(loci, radius), granularity);
     return StructureElement.Loci.subtract(extended, StructureElement.Loci.extendToWholeChains(loci));
+}
+
+function applyGranularity(loci: StructureElement.Loci, granularity: InteractivityManager.Props['granularity'] | undefined): StructureElement.Loci {
+    if (!granularity) return loci;
+
+    const granularized = Loci.applyGranularity(loci, granularity);
+    if (!StructureElement.Loci.is(granularized)) throw new Error(`AssertionError: Loci.applyGranularity returned different kinf of loci: ${granularized.kind}`);
+    return granularized;
 }
