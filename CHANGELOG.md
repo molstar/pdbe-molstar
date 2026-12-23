@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file, following t
   - `InterfaceInteractionsHighlight` behavior not triggered by programmatic highlights
   - Optional `interactionProvider` parameter
 - `EventData`:
+  - Add MolViewSpec-selector-like field names (e.g. `label_seq_id`), deprecate non-MolViewSpec aliases (e.g. `seq_id`)
   - Drops atom-level fields when reporting whole residue
   - Supports reporting whole chain (drops atom-level and residue-level fields)
 

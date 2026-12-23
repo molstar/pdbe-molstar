@@ -1,4 +1,3 @@
-import { ComponentExpressionT } from 'molstar/lib/extensions/mvs/tree/mvs/param-types';
 import { OrderedSet } from 'molstar/lib/mol-data/int';
 import { SIFTSMapping as BestDatabaseSequenceMappingProp } from 'molstar/lib/mol-model-props/sequence/sifts-mapping';
 import { Loci } from 'molstar/lib/mol-model/loci';
@@ -11,43 +10,62 @@ export interface EventDetail {
     entry_id?: string,
     /** Model number, numbered from 1 */
     model?: number,
-
-    /** Only from structure-loci */
+    /** Only for structure-loci */
     models?: string[],
-    /** `label_entity_id` */
-    entity_id?: string,
-    label_asym_id?: string,
-    auth_asym_id?: string,
-    /** Instance ID (new, e.g. ASM-1) */
+    /** Instance ID (new style, e.g. 'ASM-1') */
     instance_id?: string,
-    /** Instance name (old, e.g. ASM_1). Not recommended, use `instance_id` instead. */
+    /** Instance name (old style, e.g. 'ASM_1'). Not recommended, use `instance_id` instead. */
     instance?: string,
-    /** UniProt accession */
-    unp_accession?: string,
-    /** UniProt residue number */
-    unp_seq_id?: number,
-    /** `label_seq_id` */
+
+    /** Entity identifier (`_atom_site.label_entity_id`) */
+    label_entity_id?: string,
+    /** @deprecated - alias for `label_entity_id` */
+    entity_id?: string,
+    /** Chain identifier (`_atom_site.label_asym_id` aka `struct_asym_id` aka mmcif-style chain identifier) */
+    label_asym_id?: string,
+    /** Chain identifier (`_atom_site.auth_asym_id` aka `chain_id` aka PDB-style chain identifier) */
+    auth_asym_id?: string,
+
+    /** Residue number (`_atom_site.label_seq_id` aka mmcif-style residue number) */
+    label_seq_id?: number,
+    /** @deprecated - alias for `label_seq_id` */
     seq_id?: number,
+    /** Author-provided residue number (`_atom_site.auth_seq_id` aka PDB-style residue number) */
     auth_seq_id?: number,
-    /** `pdbx_PDB_ins_code` */
+    /** Author-provided residue insertion code (`_atom_site.pdbx_PDB_ins_code`) */
+    pdbx_PDB_ins_code?: string,
+    /** @deprecated - alias for `pdbx_PDB_ins_code` */
     ins_code?: string,
-    /** `label_comp_id` */
+    /** Residue type, e.g. 'ALA' (`_atom_site.label_comp_id`) */
+    label_comp_id?: string,
+    /** @deprecated - alias for `label_comp_id` */
     comp_id?: string,
-    /** List of `label_atom_id` */
+    /** Author-provided residue type, e.g. 'ALA' (`_atom_site.auth_comp_id`) */
+    auth_comp_id?: string,
+    /** Uniprot accession (`pdbx_sifts_xref_db_acc`) */
+    unp_accession?: string,
+    /** Uniprot residue number (`pdbx_sifts_xref_db_num`) */
+    unp_seq_id?: number,
+
+    /** Atom name, e.g. 'CA', 'CG1' (`_atom_site.label_atom_id`) */
+    label_atom_id?: string,
+    /** Author-provided atom name, e.g. 'CA', 'CG1' (`_atom_site.auth_atom_id`) */
+    auth_atom_id?: string,
+    /** Element type symbol, e.g. 'C', 'FE' (`_atom_site.type_symbol`) */
+    type_symbol?: string,
+    /** List of `label_atom_id` (for bonds) */
     atom_id?: string[],
-    /** `label_alt_id` */
+    /** Atom alternative location (`label_alt_id`) */
     alt_id?: string,
     micro_het_comp_ids?: string[],
+
     /** Only for coarse models */
     asym_id?: string,
     /** Only for coarse models */
     seq_id_begin?: number,
     /** Only for coarse models */
     seq_id_end?: number,
-    // button?: number,
-    // modifiers?: any,
 }
-// _TODO: add standard field names
 
 type LabelGranularity = 'element' | 'conformation' | 'residue' | 'chain' | 'structure';
 
@@ -108,39 +126,55 @@ function getElementDetails(location: StructureElement.Location, granularity: Lab
 }
 
 function atomicElementDetails(location: StructureElement.Location<Unit.Atomic>, granularity: LabelGranularity): EventDetail {
-    const selectAtom = granularity === 'element';
-    const selectResidue = granularity === 'element' || granularity === 'residue';
-    const selectChain = granularity === 'element' || granularity === 'residue' || granularity === 'chain';
+    const out: EventDetail = {};
+    if (granularity === 'structure') return out;
+    if (granularity === 'conformation') return out;
 
-    const elementDetails: EventDetail = {
-        entity_id: selectChain ? Props.chain.label_entity_id(location) : undefined,
-        label_asym_id: selectChain ? Props.chain.label_asym_id(location) : undefined,
-        auth_asym_id: selectChain ? Props.chain.auth_asym_id(location) : undefined,
-        unp_accession: undefined,
-        unp_seq_id: undefined,
-        seq_id: selectResidue ? Props.residue.label_seq_id(location) : undefined,
-        auth_seq_id: selectResidue ? Props.residue.auth_seq_id(location) : undefined,
-        ins_code: selectResidue ? Props.residue.pdbx_PDB_ins_code(location) : undefined,
-        comp_id: selectAtom ? Props.atom.label_comp_id(location) : selectResidue ? Props.residue.label_comp_id(location) : undefined,
-        atom_id: selectAtom ? [Props.atom.label_atom_id(location)] : undefined,
-        alt_id: selectAtom ? Props.atom.label_alt_id(location) : undefined,
-    };
+    // Chain level details
+    out.label_entity_id = Props.chain.label_entity_id(location);
+    out.entity_id = out.label_entity_id;
+    out.label_asym_id = Props.chain.label_asym_id(location);
+    out.auth_asym_id = Props.chain.auth_asym_id(location);
+    if (granularity === 'chain') return out;
+
+    // Residue level details
+    out.label_seq_id = Props.residue.label_seq_id(location);
+    out.seq_id = out.label_seq_id;
+    out.auth_seq_id = Props.residue.auth_seq_id(location);
+    out.pdbx_PDB_ins_code = Props.residue.pdbx_PDB_ins_code(location);
+    out.ins_code = out.pdbx_PDB_ins_code;
+    out.label_comp_id = Props.residue.label_comp_id(location);
+    out.comp_id = out.label_comp_id;
+    out.auth_comp_id = Props.residue.auth_comp_id(location);
+    out.unp_accession = undefined;
+    out.unp_seq_id = undefined;
 
     const unpLabel = BestDatabaseSequenceMappingProp.getLabel(location);
-
-    if (unpLabel && selectResidue) {
+    if (unpLabel) {
         const unpLabelDetails = unpLabel.split(' ');
         if (unpLabelDetails[0] === 'UNP') {
-            elementDetails.unp_accession = unpLabelDetails[1];
-            elementDetails.unp_seq_id = +unpLabelDetails[2];
+            out.unp_accession = unpLabelDetails[1];
+            out.unp_seq_id = +unpLabelDetails[2];
         }
     }
 
     const microHetCompIds = Props.residue.microheterogeneityCompIds(location);
-    elementDetails['micro_het_comp_ids'] = granularity === 'residue' && microHetCompIds.length > 1 ?
-        microHetCompIds : [elementDetails['comp_id']] as any;
+    out.micro_het_comp_ids = granularity === 'residue' && microHetCompIds.length > 1 ? microHetCompIds : [out.label_comp_id];
+    if (granularity === 'residue') return out;
 
-    return elementDetails;
+    // Atom level details
+    out.label_comp_id = Props.atom.label_comp_id(location); // overwrite Props.residue.label_comp_id
+    out.comp_id = out.label_comp_id; // overwrite Props.residue.label_comp_id
+    out.auth_comp_id = Props.atom.auth_comp_id(location); // overwrite Props.residue.auth_comp_id
+
+    out.label_atom_id = Props.atom.label_atom_id(location);
+    out.label_atom_id = Props.atom.auth_atom_id(location);
+    out.type_symbol = Props.atom.type_symbol(location);
+    out.atom_id = [out.label_atom_id];
+    out.alt_id = Props.atom.label_alt_id(location);
+    if (granularity === 'element') return out;
+
+    assertUnreachable(granularity);
 }
 
 function coarseElementDetails(location: StructureElement.Location<Unit.Spheres | Unit.Gaussians>, granularity: LabelGranularity): EventDetail {
@@ -184,45 +218,14 @@ export function _bundleLabel(bundle: Loci.Bundle<number>, granularity: LabelGran
             return StructureElement.Location.create(l.structure, unit, unit.elements[OrderedSet.start(indices)]);
         });
         const elementDetailsArr: EventDetail[] = locations.map(l => getElementDetails(l, granularity));
-        const atomIds: any = [elementDetailsArr[0].atom_id![0], elementDetailsArr[1].atom_id![0]];
-        const elementDetails: EventDetail = elementDetailsArr[0];
-        elementDetails['atom_id'] = atomIds;
+        const elementDetails = elementDetailsArr[0];
+        elementDetails.atom_id = [elementDetailsArr[0].atom_id![0], elementDetailsArr[1].atom_id![0]];
+        delete elementDetails.label_atom_id;
+        delete elementDetails.auth_atom_id;
+        delete elementDetails.type_symbol;
         return elementDetails;
     } else {
         const elementDetails = bundle.loci.map(l => lociDetails(l));
         return elementDetails;
     }
-}
-
-
-function mvsComponentExpressionFromLocation(location: StructureElement.Location<Unit.Atomic>, granularity: LabelGranularity): ComponentExpressionT {
-    const out: ComponentExpressionT = {};
-    if (granularity === 'structure') return out;
-
-    out.instance_id = Props.unit.instance_id(location);
-    if (granularity === 'conformation') return out;
-
-    out.label_entity_id = Props.chain.label_entity_id(location);
-    out.label_asym_id = Props.chain.label_asym_id(location);
-    out.auth_asym_id = Props.chain.auth_asym_id(location);
-    if (granularity === 'chain') return out;
-
-    out.label_seq_id = Props.residue.label_seq_id(location);
-    out.auth_seq_id = Props.residue.auth_seq_id(location);
-    out.pdbx_PDB_ins_code = Props.residue.pdbx_PDB_ins_code(location);
-    out.label_comp_id = Props.residue.label_comp_id(location);
-    out.auth_comp_id = Props.residue.auth_comp_id(location);
-    out.residue_index = Props.residue.residueSourceIndex(location);
-    if (granularity === 'residue') return out;
-
-    out.label_comp_id = Props.atom.label_comp_id(location); // overwrite Props.residue.label_comp_id
-    out.auth_comp_id = Props.atom.auth_comp_id(location); // overwrite Props.residue.auth_comp_id
-    out.label_atom_id = Props.atom.label_atom_id(location);
-    out.auth_atom_id = Props.atom.auth_atom_id(location);
-    out.type_symbol = Props.atom.type_symbol(location);
-    out.atom_id = Props.atom.id(location);
-    out.atom_index = Props.atom.sourceIndex(location);
-    if (granularity === 'element') return out;
-
-    assertUnreachable(granularity);
 }
