@@ -2,6 +2,8 @@
 All notable changes to this project will be documented in this file, following the suggestions of [Keep a CHANGELOG](http://keepachangelog.com/). This project adheres to [Semantic Versioning](http://semver.org/) for its most widely used - and defacto - public interfaces.
 
 ## [Unreleased]
+
+## [v3.15.0] - 2026-12-23
 - Add `.class`, to facilitate access to static members
 - Interface opening extension:
   - `InterfaceInteractionsHighlight` behavior not triggered by programmatic highlights
