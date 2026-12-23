@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file, following t
 - Add `.class`, to facilitate access to static members
 - Interface opening extension:
   - `InterfaceInteractionsHighlight` behavior not triggered by programmatic highlights
-  - Optional `interactionProvider` paramete
+  - Optional `interactionProvider` parameter
 - `EventData`:
   - Drops atom-level fields when reporting whole residue
   - Supports reporting whole chain (drops atom-level and residue-level fields)

@@ -16,11 +16,13 @@ import { EventDetail, lociDetails } from '../../loci-details';
 type InteractionProvider = (source: EventDetail) => ComponentExpressionT[];
 
 /** PluginBehavior that highlights inter-chain interactions of the currently hovered selection,
- * i.e. highlights atoms/residues/chains (depending on current granularity) within `radius`
- * of the currently highlighted selection but belonging to a different chain.
+ * If `interactionProvider` parameter is provided, it will be used to select interacting
+ * atoms/residues/chains (depending on current granularity setting).
+ * Otherwise, interacting atoms/residues/chains will be selected as everything within `radius`
+ * of the currently hovered selection but belonging to a different chain.
  *
  * Programmatic highlights (via `PluginContext.managers.interactivity.lociHighlights` or
- * `PDBeMolstarPlugin.visual.highlight`) do not trigger this. */
+ * `PDBeMolstarPlugin.visual.highlight`) do not trigger this behavior. */
 export namespace InterfaceInteractionsHighlight {
     export const Params = {
         /** Radius in Angstroms, used to judge whether two atoms are interacting. */
@@ -69,7 +71,7 @@ export namespace InterfaceInteractionsHighlight {
                         return this.highlight(undefined);
                     }
 
-                    const sourceLoci = applyGranularity(current.loci, this.ctx.managers.interactivity.state.props.granularity);
+                    const sourceLoci = applyGranularity(StructureElement.Loci.remap(current.loci, current.loci.structure.root), this.ctx.managers.interactivity.state.props.granularity);
                     const interactionLoci = this.params.interactionProvider ?
                         getInteractingLociByProviderInAllStructures(this.ctx, sourceLoci, this.params.interactionProvider)
                         : getInteractingLociByRadiusInAllStructures(this.ctx, sourceLoci, this.params.radius);
