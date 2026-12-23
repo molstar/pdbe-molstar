@@ -40,7 +40,13 @@ export async function interfaceOpeningDemo(plugin: PluginContext, pdbId: string,
     const mvs = MVSData.createMultistate(snapshots, {});
     await loadMVS(plugin, mvs);
 
-    await InterfaceInteractionsHighlight.addOrUpdateBehavior(plugin, { radius: INTERFACE_RADIUS });
+    const debugInteractionProvider: InterfaceInteractionsHighlight.Props['interactionProvider'] = (e) => [{
+        label_seq_id: e.seq_id !== undefined ? e.seq_id + 1 : undefined,
+        label_atom_id: 'CA',
+        label_asym_id: e.label_asym_id === 'A' ? 'B' : 'A',
+    }];
+
+    await InterfaceInteractionsHighlight.addOrUpdateBehavior(plugin, { radius: INTERFACE_RADIUS, interactionProvider: debugInteractionProvider });
     // This must be run when leaving the page!:
     // await InterfaceInteractionsHighlight.removeBehavior(plugin);
 }

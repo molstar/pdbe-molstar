@@ -3,7 +3,9 @@ All notable changes to this project will be documented in this file, following t
 
 ## [Unreleased]
 - Add `.class`, to facilitate access to static members
-- Interface opening extension: `InterfaceInteractionsHighlight` behavior not triggered by programmatic highlights
+- Interface opening extension:
+  - `InterfaceInteractionsHighlight` behavior not triggered by programmatic highlights
+  - Optional `interactionProvider` parameter
 
 ## [v3.14.0] - 2026-12-09
 - `.events.hover`, `.events.click`

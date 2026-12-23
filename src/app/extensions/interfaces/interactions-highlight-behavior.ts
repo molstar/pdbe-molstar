@@ -1,5 +1,6 @@
 
 
+import { ComponentExpressionT } from 'molstar/lib/extensions/mvs/tree/mvs/param-types';
 import { Loci } from 'molstar/lib/mol-model/loci';
 import { Structure, StructureElement } from 'molstar/lib/mol-model/structure';
 import { InteractivityManager } from 'molstar/lib/mol-plugin-state/manager/interactivity';
@@ -8,7 +9,11 @@ import type { PluginContext } from 'molstar/lib/mol-plugin/context';
 import { StateTransformer } from 'molstar/lib/mol-state/transformer';
 import { MarkerAction } from 'molstar/lib/mol-util/marker-action';
 import { ParamDefinition as PD } from 'molstar/lib/mol-util/param-definition';
-import { addOrUpdatePluginBehavior, removePluginBehavior } from '../../helpers';
+import { addOrUpdatePluginBehavior, QueryHelper, removePluginBehavior } from '../../helpers';
+import { EventDetail, lociDetails } from '../../loci-details';
+
+
+type InteractionProvider = (source: EventDetail) => ComponentExpressionT[];
 
 /** PluginBehavior that highlights inter-chain interactions of the currently hovered selection,
  * i.e. highlights atoms/residues/chains (depending on current granularity) within `radius`
@@ -20,6 +25,8 @@ export namespace InterfaceInteractionsHighlight {
     export const Params = {
         /** Radius in Angstroms, used to judge whether two atoms are interacting. */
         radius: PD.Numeric(5, { min: 0 }),
+        /** Custom function to select interacting residues. Overrides `radius`. */
+        interactionProvider: PD.Value<InteractionProvider | undefined>(undefined),
     };
     export type Params = typeof Params;
     export type Props = PD.Values<Params>;
@@ -63,7 +70,10 @@ export namespace InterfaceInteractionsHighlight {
                     }
 
                     const sourceLoci = applyGranularity(current.loci, this.ctx.managers.interactivity.state.props.granularity);
-                    const toHighlight = [sourceLoci, ...getInteractingLociInAllStructures(this.ctx, sourceLoci, this.params.radius)];
+                    const interactionLoci = this.params.interactionProvider ?
+                        getInteractingLociByProviderInAllStructures(this.ctx, sourceLoci, this.params.interactionProvider)
+                        : getInteractingLociByRadiusInAllStructures(this.ctx, sourceLoci, this.params.radius);
+                    const toHighlight = [sourceLoci, ...interactionLoci];
                     return this.highlight(toHighlight);
                 });
             }
@@ -71,6 +81,10 @@ export namespace InterfaceInteractionsHighlight {
                 let updated = false;
                 if (this.params.radius !== p.radius) {
                     this.params.radius = p.radius;
+                    updated = true;
+                }
+                if (this.params.interactionProvider !== p.interactionProvider) {
+                    this.params.interactionProvider = p.interactionProvider;
                     updated = true;
                 }
                 return updated;
@@ -91,11 +105,22 @@ export namespace InterfaceInteractionsHighlight {
     }
 }
 
+/** Get loci with all residues defined by applying `interactionProvider` to `sourceLoci`, in all structures in `plugin` which are equivalent to the structure of `sourceLoci`. */
+function getInteractingLociByProviderInAllStructures(plugin: PluginContext, sourceLoci: StructureElement.Loci, interactionProvider: InteractionProvider): StructureElement.Loci[] {
+    const granularity = plugin.managers.interactivity.state.props.granularity;
+    const sourceDetail = lociDetails(sourceLoci);
+    if (!sourceDetail) return [];
+    const interactionSelector = interactionProvider(sourceDetail);
+    const interactionLoci = applyGranularity(QueryHelper.getInteractivityLoci(interactionSelector, sourceLoci.structure.root), granularity);
+    const equivStructs = getEquivalentStructures(sourceLoci.structure.root, plugin);
+    return equivStructs.map(struct => StructureElement.Loci.remap(interactionLoci, struct));
+}
+
 /** Get loci with all residues which are within `radius` from `sourceLoci` but belong to a different chain, in all structures in `plugin` which are equivalent to the structure of `sourceLoci`. */
-function getInteractingLociInAllStructures(plugin: PluginContext, sourceLoci: StructureElement.Loci, radius: number): StructureElement.Loci[] {
+function getInteractingLociByRadiusInAllStructures(plugin: PluginContext, sourceLoci: StructureElement.Loci, radius: number): StructureElement.Loci[] {
     const granularity = plugin.managers.interactivity.state.props.granularity;
     const equivStructs = getEquivalentStructures(sourceLoci.structure.root, plugin);
-    return equivStructs.map(struct => getInteractingLoci(StructureElement.Loci.remap(sourceLoci, struct), radius, granularity));
+    return equivStructs.map(struct => getInteractingLociByRadius(StructureElement.Loci.remap(sourceLoci, struct), radius, granularity));
 }
 
 /** Get all structures loaded in `plugin` which are equivalent to `struct`, i.e. they are the same assembly created from the same model. */
@@ -107,7 +132,7 @@ function getEquivalentStructures(struct: Structure, plugin: PluginContext): Stru
 }
 
 /** Get loci with all residues which are within `radius` from `loci` but belong to a different chain */
-function getInteractingLoci(loci: StructureElement.Loci, radius: number, granularity: InteractivityManager.Props['granularity'] | undefined): StructureElement.Loci {
+function getInteractingLociByRadius(loci: StructureElement.Loci, radius: number, granularity: InteractivityManager.Props['granularity'] | undefined): StructureElement.Loci {
     const extended = applyGranularity(StructureElement.Loci.extendToRadius(loci, radius), granularity);
     return StructureElement.Loci.subtract(extended, StructureElement.Loci.extendToWholeChains(loci));
 }
