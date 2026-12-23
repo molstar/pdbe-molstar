@@ -5,7 +5,8 @@ All notable changes to this project will be documented in this file, following t
 - Add `.class`, to facilitate access to static members
 - Interface opening extension:
   - `InterfaceInteractionsHighlight` behavior not triggered by programmatic highlights
-  - Optional `interactionProvider` parameter
+  - Optional `interactionProvider` paramete
+- `EventData` in events drops atom-level fields when reporting whole residue
 
 ## [v3.14.0] - 2026-12-09
 - `.events.hover`, `.events.click`
