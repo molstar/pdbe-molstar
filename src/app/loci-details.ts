@@ -58,7 +58,7 @@ export function lociDetails(loci: Loci): EventDetail | undefined {
         case 'structure-loci':
             return { models: loci.structure.models.map(m => m.entry).filter(l => !!l) };
         case 'element-loci':
-            return structureElementStatsDetail(StructureElement.Stats.ofLoci(loci));
+            return structureElementDetail(loci);
         case 'bond-loci': {
             const bond = loci.bonds[0];
             return bond ? bondLabel(bond, 'element') : {};
@@ -68,13 +68,16 @@ export function lociDetails(loci: Loci): EventDetail | undefined {
     }
 }
 
-function structureElementStatsDetail(stats: StructureElement.Stats): EventDetail | undefined {
+function structureElementDetail(loci: StructureElement.Loci): EventDetail | undefined {
+    const stats = StructureElement.Stats.ofLoci(loci);
     const { chainCount, residueCount, elementCount } = stats;
 
     if (elementCount === 1 && residueCount === 0 && chainCount === 0) {
         return getElementDetails(stats.firstElementLoc, 'element');
     } else if (elementCount === 0 && residueCount === 1 && chainCount === 0) {
         return getElementDetails(stats.firstResidueLoc, 'residue');
+    } else if (elementCount === 0 && residueCount === 0 && loci.elements.length === 1) { // `chainCount` is not reliable (selecting the single chain in a single-chain structure gives chainCount=0 structureCount=1), checking number of units instead
+        return getElementDetails(StructureElement.Loci.getFirstLocation(loci)!, 'chain');
     } else {
         return undefined;
     }
